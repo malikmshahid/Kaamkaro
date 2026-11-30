@@ -948,7 +948,7 @@ export default function ApplyPage({
 
             <div className="card-lux p-4">
               <p className="text-sm font-semibold text-heading">
-                Why apply on KaamKaro
+                Why apply on SafarWorks
               </p>
               <ul className="mt-2 space-y-1.5 text-xs text-ink/60">
                 <li>🔒 Money is already escrowed — no chasing payment</li>

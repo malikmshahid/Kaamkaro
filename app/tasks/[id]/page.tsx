@@ -692,7 +692,7 @@ export default function TaskDetailPage({
                 <p className="mb-4 text-sm text-ink/60">
                   Hold {formatMoney(task.budget, task.currency)} in escrow to
                   confirm the provider. Pay by JazzCash, Easypaisa, Raast or
-                  card — KaamKaro keeps the money safe until you confirm the
+                  card — SafarWorks keeps the money safe until you confirm the
                   work is done.
                 </p>
                 <button
@@ -1126,7 +1126,7 @@ export default function TaskDetailPage({
               </p>
               <p className="mt-0.5 text-xs text-ink/50">
                 {payment?.status === "held_in_escrow"
-                  ? "Held in escrow by KaamKaro"
+                  ? "Held in escrow by SafarWorks"
                   : payment?.status === "released"
                     ? "Released to the provider"
                     : "Client's stated budget"}
@@ -1241,7 +1241,7 @@ export default function TaskDetailPage({
                 Escrow protects both sides
               </p>
               <p className="mt-1 text-xs leading-relaxed text-ink/60">
-                The client funds the task before work starts. KaamKaro holds the
+                The client funds the task before work starts. SafarWorks holds the
                 money and releases it the moment the work is confirmed — nobody
                 has to trust a stranger with cash.
               </p>

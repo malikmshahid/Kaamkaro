@@ -173,7 +173,7 @@ export default function FindWorkPage() {
               href="/why-kaamkaro"
               className="reveal reveal-2 mt-3 inline-flex items-center gap-1.5 border-b border-green-800/25 pb-0.5 text-xs font-semibold text-green-800 transition-colors hover:border-green-800 dark:border-green-300/30 dark:text-green-300"
             >
-              Why KaamKaro is different from other platforms →
+              Why SafarWorks is different from other platforms →
             </Link>
 
             {/* search */}

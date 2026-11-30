@@ -123,6 +123,9 @@ export default function DashboardPage() {
               <span className="rounded-full bg-gold-100 px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-wide text-gold-600 dark:bg-gold-500/15 dark:text-gold-300">
                 {badge.emoji} {badge.label}
               </span>
+              <Link href="/profile" className="ml-auto rounded-full border border-line bg-card/70 px-3.5 py-1.5 text-xs font-semibold text-ink/65 transition hover:border-green-800/30 hover:text-green-800">
+                Edit profile
+              </Link>
             </div>
             <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink/55">
               {user?.city ? <span>{user.city}</span> : null}
