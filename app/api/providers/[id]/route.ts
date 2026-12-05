@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { users, tools, reviews, tasks } from "@/db/schema";
-import { eq, and, desc, sql } from "drizzle-orm";
+import { eq, and, desc, notIlike, sql } from "drizzle-orm";
+import { DEMO_PROVIDER_EMAIL_PATTERN } from "@/lib/demoData";
 import { kaamScore, daysSince } from "@/lib/kaamScore";
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -21,7 +22,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
         createdAt: users.createdAt,
       })
       .from(users)
-      .where(eq(users.id, id))
+      .where(and(eq(users.id, id), notIlike(users.email, DEMO_PROVIDER_EMAIL_PATTERN)))
       .limit(1);
 
     const provider = found[0];

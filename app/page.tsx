@@ -3,7 +3,8 @@ import type { Metadata } from "next";
 import Navbar from "@/components/Navbar";
 import { db } from "@/db";
 import { tasks, tools, users } from "@/db/schema";
-import { and, count, desc, eq, gt, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, gt, inArray, isNotNull, isNull, notIlike, or, sql } from "drizzle-orm";
+import { DEMO_CLIENT_EMAIL_PATTERN, DEMO_PROVIDER_EMAIL_PATTERN } from "@/lib/demoData";
 import { CATEGORIES, categoryLabel } from "@/lib/constants";
 import { formatMoney } from "@/lib/currency";
 import { getPlatformSettings } from "@/lib/platformSettings";
@@ -70,16 +71,25 @@ async function getHomeStats(): Promise<HomeStats> {
   try {
     const activeExpiry = or(isNull(tasks.expiresAt), gt(tasks.expiresAt, new Date()))!;
     const [openRes, providerRes, cityRes, toolRes, recent, featured, byCategory] = await Promise.all([
-      db.select({ value: count() }).from(tasks).where(and(eq(tasks.status, "open"), activeExpiry)),
+      db
+        .select({ value: count() })
+        .from(tasks)
+        .innerJoin(users, eq(tasks.postedById, users.id))
+        .where(and(eq(tasks.status, "open"), activeExpiry, notIlike(users.email, DEMO_CLIENT_EMAIL_PATTERN))),
       db
         .select({ value: count() })
         .from(users)
-        .where(inArray(users.role, ["provider", "both", "admin"])),
+        .where(and(inArray(users.role, ["provider", "both", "admin"]), notIlike(users.email, DEMO_PROVIDER_EMAIL_PATTERN))),
       db
         .select({ value: sql<number>`count(distinct ${tasks.city})` })
         .from(tasks)
-        .where(and(eq(tasks.status, "open"), activeExpiry, isNotNull(tasks.city))),
-      db.select({ value: count() }).from(tools).where(eq(tools.status, "active")),
+        .innerJoin(users, eq(tasks.postedById, users.id))
+        .where(and(eq(tasks.status, "open"), activeExpiry, isNotNull(tasks.city), notIlike(users.email, DEMO_CLIENT_EMAIL_PATTERN))),
+      db
+        .select({ value: count() })
+        .from(tools)
+        .innerJoin(users, eq(tools.providerId, users.id))
+        .where(and(eq(tools.status, "active"), notIlike(users.email, DEMO_PROVIDER_EMAIL_PATTERN))),
       db
         .select({
           id: tasks.id,
@@ -90,7 +100,8 @@ async function getHomeStats(): Promise<HomeStats> {
           city: tasks.city,
         })
         .from(tasks)
-        .where(and(eq(tasks.status, "open"), activeExpiry))
+        .innerJoin(users, eq(tasks.postedById, users.id))
+        .where(and(eq(tasks.status, "open"), activeExpiry, notIlike(users.email, DEMO_CLIENT_EMAIL_PATTERN)))
         .orderBy(desc(tasks.createdAt))
         .limit(3),
       db
@@ -103,13 +114,15 @@ async function getHomeStats(): Promise<HomeStats> {
           deliveryDays: tools.deliveryDays,
         })
         .from(tools)
-        .where(eq(tools.status, "active"))
+        .innerJoin(users, eq(tools.providerId, users.id))
+        .where(and(eq(tools.status, "active"), notIlike(users.email, DEMO_PROVIDER_EMAIL_PATTERN)))
         .orderBy(desc(tools.createdAt))
         .limit(3),
       db
         .select({ category: tasks.category, value: count() })
         .from(tasks)
-        .where(and(eq(tasks.status, "open"), activeExpiry))
+        .innerJoin(users, eq(tasks.postedById, users.id))
+        .where(and(eq(tasks.status, "open"), activeExpiry, notIlike(users.email, DEMO_CLIENT_EMAIL_PATTERN)))
         .groupBy(tasks.category),
     ]);
 

@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { tasks, users, applications } from "@/db/schema";
-import { eq, and, or, ilike, sql, gte, gt, isNull, desc } from "drizzle-orm";
+import { eq, and, or, ilike, notIlike, sql, gte, gt, isNull, desc } from "drizzle-orm";
+import { DEMO_CLIENT_EMAIL_PATTERN } from "@/lib/demoData";
 import { getSessionUser } from "@/lib/auth";
 import { kaamScore } from "@/lib/kaamScore";
 
@@ -128,7 +129,8 @@ export async function GET(req: NextRequest) {
 
     const now = new Date();
     const activeExpiry = or(isNull(tasks.expiresAt), gt(tasks.expiresAt, now))!;
-    const where = [eq(tasks.status, "open"), activeExpiry];
+    // Do not surface showcase tasks seeded under the synthetic demo client.
+    const where = [eq(tasks.status, "open"), activeExpiry, notIlike(users.email, DEMO_CLIENT_EMAIL_PATTERN)];
     if (category) where.push(eq(tasks.category, category));
     if (city) where.push(eq(tasks.city, city));
     if (minBudget > 0) where.push(gte(tasks.budget, minBudget));

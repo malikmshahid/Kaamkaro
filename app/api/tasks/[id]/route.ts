@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { tasks, applications, users, payments, reviews, agentListings } from "@/db/schema";
-import { eq, and } from "drizzle-orm";
+import { eq, and, notIlike } from "drizzle-orm";
+import { DEMO_CLIENT_EMAIL_PATTERN } from "@/lib/demoData";
 import { getSessionUser } from "@/lib/auth";
 
 // Fields that must never reach a stranger's browser: the private proof of
@@ -18,8 +19,13 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   try {
     const { id } = await params;
 
-    const found = await db.select().from(tasks).where(eq(tasks.id, id)).limit(1);
-    const task = found[0];
+    const found = await db
+      .select({ task: tasks })
+      .from(tasks)
+      .innerJoin(users, eq(users.id, tasks.postedById))
+      .where(and(eq(tasks.id, id), notIlike(users.email, DEMO_CLIENT_EMAIL_PATTERN)))
+      .limit(1);
+    const task = found[0]?.task;
     if (!task) {
       return NextResponse.json({ error: "Task not found" }, { status: 404 });
     }

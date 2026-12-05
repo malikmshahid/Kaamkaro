@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { tools, users, tasks } from "@/db/schema";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, notIlike, sql } from "drizzle-orm";
+import { DEMO_PROVIDER_EMAIL_PATTERN } from "@/lib/demoData";
 import { kaamScore, daysSince } from "@/lib/kaamScore";
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -34,8 +35,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
         )`,
       })
       .from(tools)
-      .leftJoin(users, eq(tools.providerId, users.id))
-      .where(eq(tools.id, id))
+      .innerJoin(users, eq(tools.providerId, users.id))
+      .where(and(eq(tools.id, id), notIlike(users.email, DEMO_PROVIDER_EMAIL_PATTERN)))
       .limit(1);
 
     const tool = found[0];

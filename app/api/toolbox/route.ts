@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { tools, users, tasks } from "@/db/schema";
-import { eq, and, or, ilike, sql, lte, desc } from "drizzle-orm";
+import { eq, and, or, ilike, notIlike, sql, lte, desc } from "drizzle-orm";
+import { DEMO_PROVIDER_EMAIL_PATTERN } from "@/lib/demoData";
 import { getSessionUser } from "@/lib/auth";
 
 /**
@@ -26,7 +27,9 @@ export async function GET(req: NextRequest) {
     const sortParam = (searchParams.get("sort") || "recommended") as Sort;
     const sort: Sort = SORTS.includes(sortParam) ? sortParam : "recommended";
 
-    const where = [eq(tools.status, "active")];
+    // Showcase seed accounts use synthetic names, ratings and order counts.
+    // Keep them out of the real marketplace; the separate demo explains the flow.
+    const where = [eq(tools.status, "active"), notIlike(users.email, DEMO_PROVIDER_EMAIL_PATTERN)];
     if (category) where.push(eq(tools.category, category));
     if (maxPrice > 0) where.push(lte(tools.price, maxPrice));
     if (maxDays > 0) where.push(lte(tools.deliveryDays, maxDays));
@@ -59,7 +62,7 @@ export async function GET(req: NextRequest) {
         )`,
       })
       .from(tools)
-      .leftJoin(users, eq(users.id, tools.providerId))
+      .innerJoin(users, eq(users.id, tools.providerId))
       .where(and(...where))
       .orderBy(desc(tools.createdAt))
       .limit(200);
@@ -98,7 +101,8 @@ export async function GET(req: NextRequest) {
     const facetRows = await db
       .select({ category: tools.category, count: sql<number>`count(*)::int` })
       .from(tools)
-      .where(eq(tools.status, "active"))
+      .innerJoin(users, eq(users.id, tools.providerId))
+      .where(and(eq(tools.status, "active"), notIlike(users.email, DEMO_PROVIDER_EMAIL_PATTERN)))
       .groupBy(tools.category);
 
     const [statsRow] = await db
@@ -110,7 +114,8 @@ export async function GET(req: NextRequest) {
         cheapest: sql<number>`coalesce(min(${tools.price}), 0)::int`,
       })
       .from(tools)
-      .where(eq(tools.status, "active"));
+      .innerJoin(users, eq(users.id, tools.providerId))
+      .where(and(eq(tools.status, "active"), notIlike(users.email, DEMO_PROVIDER_EMAIL_PATTERN)));
 
     const [mine] = await db
       .select({ count: sql<number>`count(*)::int` })

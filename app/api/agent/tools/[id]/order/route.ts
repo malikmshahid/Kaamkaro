@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
-import { tools, tasks } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { tools, tasks, users } from "@/db/schema";
+import { and, eq, notIlike } from "drizzle-orm";
+import { DEMO_PROVIDER_EMAIL_PATTERN } from "@/lib/demoData";
 import { authenticateAgent } from "@/lib/agentAuth";
 import { throttleAgent, tooManyRequests, guardRequest } from "@/lib/rateLimit";
 import { notify } from "@/lib/notify";
@@ -18,8 +19,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (!agent) return NextResponse.json({ error: "Invalid or missing API key" }, { status: 401 });
     const { id: toolId } = await params;
 
-    const found = await db.select().from(tools).where(eq(tools.id, toolId)).limit(1);
-    const tool = found[0];
+    const found = await db
+      .select({ tool: tools })
+      .from(tools)
+      .innerJoin(users, eq(users.id, tools.providerId))
+      .where(and(eq(tools.id, toolId), notIlike(users.email, DEMO_PROVIDER_EMAIL_PATTERN)))
+      .limit(1);
+    const tool = found[0]?.tool;
     const limit = await throttleAgent("toolOrder", agent.keyId);
     if (!limit.allowed) return tooManyRequests(limit);
 

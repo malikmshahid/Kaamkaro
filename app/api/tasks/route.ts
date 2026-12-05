@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { tasks } from "@/db/schema";
-import { eq, and, desc, or, ilike, lte, isNotNull } from "drizzle-orm";
+import { eq, and, desc, or, ilike, lte, isNotNull, sql } from "drizzle-orm";
+import { DEMO_CLIENT_EMAIL_PATTERN } from "@/lib/demoData";
 import { getSessionUser } from "@/lib/auth";
 import { z } from "zod";
 import { randomUUID } from "crypto";
@@ -71,7 +72,10 @@ export async function GET(req: NextRequest) {
     const offsetRaw = Number(searchParams.get("offset") ?? 0);
     const offset = Number.isFinite(offsetRaw) ? Math.max(0, Math.floor(offsetRaw)) : 0;
 
-    const conditions = [eq(tasks.status, status as "open")];
+    const conditions = [
+      eq(tasks.status, status as "open"),
+      sql`exists (select 1 from users u where u.id = ${tasks.postedById} and u.email not ilike ${DEMO_CLIENT_EMAIL_PATTERN})`,
+    ];
     if (category) conditions.push(eq(tasks.category, category));
     if (city) conditions.push(eq(tasks.city, city));
     if (q) {
