@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { users } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull, lt, or, sql } from "drizzle-orm";
 import {
   signToken,
   setSessionCookie,
@@ -45,6 +45,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Also limit by account, not only by source IP: a distributed attacker who
+    // already knows the password must not get a fresh OTP budget per proxy.
+    const accountLimit = await throttle("totpAttempt", `login:${challenge.userId}`);
+    if (!accountLimit.allowed) return tooManyRequests(accountLimit);
+
     const [user] = await db
       .select()
       .from(users)
@@ -58,22 +63,45 @@ export async function POST(req: NextRequest) {
     }
 
     const raw = parsed.data.code.replace(/\s/g, "");
-    // Reject a code that has already been used: a 6-digit code is valid for its
-    // whole 30-second window, which is long enough to replay a sniffed one.
+    // Claim a TOTP step atomically. A read-then-write check lets concurrent
+    // requests both observe the old step and both create sessions.
     const step = /^\d{6}$/.test(raw) ? matchedTotpStep(user.totpSecret, raw) : null;
-    const totpOk = step !== null && (user.totpLastStep === null || step > user.totpLastStep);
+    let totpOk = false;
+    if (step !== null && (user.totpLastStep === null || step > user.totpLastStep)) {
+      const claimed = await db
+        .update(users)
+        .set({ totpLastStep: step })
+        .where(
+          and(
+            eq(users.id, user.id),
+            or(isNull(users.totpLastStep), lt(users.totpLastStep, step))
+          )
+        )
+        .returning({ id: users.id });
+      totpOk = claimed.length > 0;
+    }
 
+    // Recovery codes are single-use too. Remove a matching hash in one SQL
+    // update so concurrent requests cannot both spend the same code.
     let backupUsed = false;
     let remaining: string[] = user.totpBackupCodes || [];
     if (!totpOk) {
       const hash = hashBackupCode(raw);
-      if (remaining.includes(hash)) {
+      const consumed = await db
+        .update(users)
+        .set({
+          totpBackupCodes: sql<string[]>`array_remove(${users.totpBackupCodes}, ${hash})`,
+        })
+        .where(
+          and(
+            eq(users.id, user.id),
+            sql`${users.totpBackupCodes} @> ARRAY[${hash}]::text[]`
+          )
+        )
+        .returning({ totpBackupCodes: users.totpBackupCodes });
+      if (consumed.length > 0) {
         backupUsed = true;
-        remaining = remaining.filter((h) => h !== hash);
-        await db
-          .update(users)
-          .set({ totpBackupCodes: remaining })
-          .where(eq(users.id, user.id));
+        remaining = consumed[0].totpBackupCodes || [];
       }
     }
 
@@ -87,10 +115,6 @@ export async function POST(req: NextRequest) {
         },
         { status: 401 }
       );
-    }
-
-    if (totpOk && step !== null) {
-      await db.update(users).set({ totpLastStep: step }).where(eq(users.id, user.id));
     }
 
     const token = signToken({
